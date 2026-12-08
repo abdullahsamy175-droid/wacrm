@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { MetaPhoneInfo } from '@/lib/whatsapp/meta-api'
 
 let callerRole = 'admin'
 let signedIn = true
@@ -98,7 +99,7 @@ vi.mock('@/lib/whatsapp/encryption', () => ({
 }))
 
 const meta = vi.hoisted(() => ({
-  verifyPhoneNumber: vi.fn(async () => ({ id: '111222333', display_phone_number: '+1 555 0100' })),
+  verifyPhoneNumber: vi.fn(async (): Promise<MetaPhoneInfo> => ({ id: '111222333', display_phone_number: '+1 555 0100' })),
   listWabaPhoneNumbers: vi.fn(async () => [{ id: '111222333' }]),
   registerPhoneNumber: vi.fn(async () => ({ success: true })),
   subscribeWabaToApp: vi.fn(async () => ({ success: true })),
@@ -215,6 +216,38 @@ describe('POST /api/whatsapp/config registration state', () => {
       phone_number_id: '999888777',
       registered_at: null,
     })
+  })
+
+  it('marks a PIN-less number registered when Meta reports it on the Cloud API, without calling /register', async () => {
+    meta.verifyPhoneNumber.mockResolvedValueOnce({
+      id: '111222333',
+      display_phone_number: '+1 555 0100',
+      status: 'CONNECTED',
+      platform_type: 'CLOUD_API',
+    })
+
+    const res = await saveConfig({ pin: undefined })
+    const body = await res.json()
+
+    expect(res.status).toBe(200)
+    expect(body).toMatchObject({ success: true, registered: true, registration_skipped: false })
+    expect(meta.registerPhoneNumber).not.toHaveBeenCalled()
+    expect(configInserts).toHaveLength(1)
+    expect(configInserts[0].registered_at).toEqual(expect.any(String))
+    expect(configInserts[0]).toMatchObject({ status: 'connected', last_registration_error: null })
+  })
+
+  it('still skips registration without a PIN when Meta does not report the Cloud API', async () => {
+    meta.verifyPhoneNumber.mockResolvedValueOnce({
+      id: '111222333',
+      display_phone_number: '+1 555 0100',
+      platform_type: 'NOT_APPLICABLE',
+    })
+
+    const body = await (await saveConfig({ pin: undefined })).json()
+
+    expect(body).toMatchObject({ registered: false, registration_skipped: true })
+    expect(configInserts[0]).toMatchObject({ registered_at: null })
   })
 
   it('keeps registered_at when the same registered number is saved without a PIN', async () => {

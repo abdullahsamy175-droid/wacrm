@@ -1,9 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   getSubscribedApps,
+  verifyPhoneNumber,
   registerPhoneNumber,
   subscribeWabaToApp,
 } from './meta-api';
+import { isCloudApiRegistered } from './cloud-registration';
 
 function okResponse(body: unknown): Response {
   return new Response(JSON.stringify(body), {
@@ -178,5 +180,34 @@ describe('getSubscribedApps', () => {
     await expect(
       getSubscribedApps({ wabaId: 'WABA_1', accessToken: 'tok' }),
     ).rejects.toThrow(/Invalid OAuth token/);
+  });
+});
+
+describe('verifyPhoneNumber', () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("asks Meta for the number's registration state (status, platform_type)", async () => {
+    const fetchMock = vi.fn().mockResolvedValue(
+      okResponse({ id: 'PNID_1', display_phone_number: '+20 100', status: 'CONNECTED', platform_type: 'CLOUD_API' }),
+    );
+    vi.stubGlobal('fetch', fetchMock);
+    const info = await verifyPhoneNumber({ phoneNumberId: 'PNID_1', accessToken: 'tok' });
+    const [url] = fetchMock.mock.calls[0];
+    expect(new URL(url).searchParams.get('fields')?.split(',')).toEqual(
+      expect.arrayContaining(['status', 'platform_type']),
+    );
+    expect(isCloudApiRegistered(info)).toBe(true);
+  });
+});
+
+describe('isCloudApiRegistered', () => {
+  it('is true only for platform_type CLOUD_API', () => {
+    expect(isCloudApiRegistered({ platform_type: 'CLOUD_API' })).toBe(true);
+    expect(isCloudApiRegistered({ platform_type: 'ON_PREMISE' })).toBe(false);
+    expect(isCloudApiRegistered({ platform_type: 'NOT_APPLICABLE' })).toBe(false);
+    expect(isCloudApiRegistered({})).toBe(false);
+    expect(isCloudApiRegistered(null)).toBe(false);
   });
 });
