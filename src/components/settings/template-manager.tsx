@@ -26,6 +26,12 @@ import {
 import { useAuth } from '@/hooks/use-auth';
 import { fetchAccountTemplates } from '@/lib/settings/account-catalog';
 import { canEditTemplateCategory } from '@/lib/whatsapp/template-category-edit';
+import {
+  DEFAULT_TEMPLATE_CATEGORY,
+  DEFAULT_TEMPLATE_LANGUAGE,
+  TEMPLATE_CREATE_LANGUAGES,
+  templateLanguageLabel,
+} from '@/lib/whatsapp/template-languages';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
@@ -86,8 +92,8 @@ interface TemplateFormData {
 
 const emptyForm: TemplateFormData = {
   name: '',
-  category: 'Marketing',
-  language: 'en_US',
+  category: DEFAULT_TEMPLATE_CATEGORY,
+  language: DEFAULT_TEMPLATE_LANGUAGE,
   header_format: 'none',
   header_content: '',
   header_media_url: '',
@@ -97,26 +103,6 @@ const emptyForm: TemplateFormData = {
   footer_text: '',
   buttons: [],
 };
-
-const COMMON_LANGUAGE_CODES = [
-  'en_US',
-  'en_GB',
-  'en',
-  'es',
-  'es_ES',
-  'es_MX',
-  'fr',
-  'fr_FR',
-  'de',
-  'it',
-  'pt_BR',
-  'pt_PT',
-  'nl',
-  'pl',
-  'ru',
-  'tr',
-  'lt',
-];
 
 function emptyButton(type: TemplateButton['type']): TemplateButton {
   switch (type) {
@@ -729,7 +715,7 @@ export function TemplateManager() {
                   disabled={categoryLocked}
                 >
                   <SelectTrigger className="w-full bg-muted border-border text-foreground">
-                    <SelectValue />
+                    <SelectValue>{categoryLabel(form.category)}</SelectValue>
                   </SelectTrigger>
                   <SelectContent className="bg-popover border-border">
                     {CATEGORIES.map((cat) => (
@@ -752,21 +738,42 @@ export function TemplateManager() {
 
               <div className="space-y-2">
                 <Label className="text-muted-foreground">{t('language')}</Label>
-                <Input
-                  list="template-language-codes"
-                  placeholder="en_US"
-                  value={form.language}
-                  onChange={(e) =>
-                    setForm({ ...form, language: e.target.value })
-                  }
-                  disabled={editingId !== null}
-                  className="bg-muted border-border text-foreground placeholder:text-muted-foreground disabled:opacity-60 disabled:cursor-not-allowed"
-                />
-                <datalist id="template-language-codes">
-                  {COMMON_LANGUAGE_CODES.map((code) => (
-                    <option key={code} value={code} />
-                  ))}
-                </datalist>
+                {editingId ? (
+                  // An existing template keeps its language, whatever Meta synced (en_US, es, …).
+                  <Input
+                    value={form.language}
+                    disabled
+                    className="bg-muted border-border text-foreground disabled:opacity-60 disabled:cursor-not-allowed"
+                  />
+                ) : (
+                  // New templates: Arabic or English only; the code underneath is what Meta gets.
+                  <Select
+                    value={form.language}
+                    onValueChange={(val) => {
+                      if (val) setForm({ ...form, language: val });
+                    }}
+                  >
+                    <SelectTrigger
+                      aria-label={t('language')}
+                      className="w-full bg-muted border-border text-foreground"
+                    >
+                      <SelectValue>
+                        <span lang={form.language}>{templateLanguageLabel(form.language)}</span>
+                      </SelectValue>
+                    </SelectTrigger>
+                    <SelectContent className="bg-popover border-border">
+                      {TEMPLATE_CREATE_LANGUAGES.map((language) => (
+                        <SelectItem
+                          key={language.code}
+                          value={language.code}
+                          className="text-popover-foreground focus:bg-muted focus:text-popover-foreground"
+                        >
+                          <span lang={language.code}>{language.label}</span>
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                )}
                 <p className="text-[11px] text-muted-foreground">
                   {editingId ? (
                     t('langFixed')

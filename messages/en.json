@@ -1762,7 +1762,7 @@
       "language": "Language",
       "langFixed": "Language is fixed once a template exists on Meta.",
       "categoryFixed": "The category of an approved template can't be changed.",
-      "langHint": "Must match the exact code on Meta — <code>en_US</code> and <code>en</code> are distinct.",
+      "langHint": "Arabic or English. English goes to Meta as <code>en</code>, the code the Portal sends; <code>en_US</code> would be a different template.",
       "header": "Header",
       "headerNone": "None",
       "headerText": "Text",
