@@ -5,6 +5,7 @@ import {
   getSubscribedApps,
   verifyPhoneNumber,
 } from '@/lib/whatsapp/meta-api'
+import { isCloudApiRegistered } from '@/lib/whatsapp/cloud-registration'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { getT } from '@/lib/i18n/translate'
 
@@ -24,9 +25,12 @@ const t = getT('Api')
  *   1. phone_info  — GET /{phone_number_id} succeeds
  *   2. waba_subscription — our app appears in
  *                    GET /{waba_id}/subscribed_apps
- *   3. registered_at — local timestamp set by POST /config when
- *                    /register last succeeded; NULL means the
- *                    number was saved but never actually subscribed
+ *   3. registered — the local timestamp set by POST /config when
+ *                    /register last succeeded, OR Meta reporting the
+ *                    number on the Cloud API (platform_type CLOUD_API:
+ *                    a number with no two-step PIN to give /register).
+ *                    In the second case an empty registered_at is
+ *                    filled in, so the settings badge follows.
  *
  * Returns 200 in every case so the UI can render diagnostic detail
  * rather than a generic error toast. The combined `live` flag is
@@ -97,22 +101,25 @@ export async function GET() {
     phone_metadata_ok: boolean
     waba_subscribed_to_app: boolean | null
     locally_marked_registered: boolean
+    meta_reports_cloud_api: boolean | null
   } = {
     config_exists: true,
     token_decryptable: true,
     phone_metadata_ok: false,
     waba_subscribed_to_app: null,
     locally_marked_registered: config.registered_at != null,
+    meta_reports_cloud_api: null,
   }
   const errors: string[] = []
 
-  // 1. Phone metadata
+  // 1. Phone metadata, with Meta's own registration state
   try {
-    await verifyPhoneNumber({
+    const phoneInfo = await verifyPhoneNumber({
       phoneNumberId: config.phone_number_id,
       accessToken,
     })
     checks.phone_metadata_ok = true
+    checks.meta_reports_cloud_api = isCloudApiRegistered(phoneInfo)
   } catch (err) {
     errors.push(
       t('whatsappConfig.phoneCheckFailed', { message: err instanceof Error ? err.message : String(err) }),
@@ -147,17 +154,38 @@ export async function GET() {
     )
   }
 
+  const registered =
+    checks.locally_marked_registered || checks.meta_reports_cloud_api === true
+
+  // Meta says the number is registered but wacrm never recorded it (no
+  // PIN to give /register): record it now. Best-effort: a role that
+  // can't write the row still gets the right `live` answer.
+  let registeredAt: string | null = config.registered_at ?? null
+  if (!checks.locally_marked_registered && checks.meta_reports_cloud_api === true) {
+    const now = new Date().toISOString()
+    const { error: backfillError } = await supabase
+      .from('whatsapp_config')
+      .update({ registered_at: now, last_registration_error: null, updated_at: now })
+      .eq('id', config.id)
+      .is('registered_at', null)
+    if (backfillError) {
+      console.warn('[verify-registration] registered_at backfill failed:', backfillError.message)
+    } else {
+      registeredAt = now
+    }
+  }
+
   const live =
     checks.phone_metadata_ok &&
     (checks.waba_subscribed_to_app ?? false) &&
-    checks.locally_marked_registered
+    registered
 
   return NextResponse.json({
     live,
     checks,
     errors,
     last_registration_error: config.last_registration_error ?? null,
-    registered_at: config.registered_at ?? null,
+    registered_at: registeredAt,
     subscribed_apps_at: config.subscribed_apps_at ?? null,
   })
 }

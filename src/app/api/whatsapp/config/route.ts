@@ -28,6 +28,7 @@ import {
 } from '@/lib/whatsapp/waba-pairing'
 import { encrypt, decrypt } from '@/lib/whatsapp/encryption'
 import { resolveVerifyTokenForSave } from '@/lib/whatsapp/verify-token'
+import { isCloudApiRegistered } from '@/lib/whatsapp/cloud-registration'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { getT } from '@/lib/i18n/translate'
 
@@ -437,7 +438,14 @@ export async function POST(request: Request) {
 
     const needsRegistration = !sameNumber || (typeof pin === 'string' && pin.length > 0)
     if (needsRegistration) {
-      if (!pin) {
+      if (!pin && isCloudApiRegistered(phoneInfo)) {
+        // No PIN, but Meta already reports the number as registered on
+        // the Cloud API (platform_type CLOUD_API). Meta is retiring the
+        // two-step PIN for eligible Cloud API numbers, so there may be
+        // no PIN to give: record the registration Meta reports, and
+        // don't call /register.
+        registeredAt = new Date().toISOString()
+      } else if (!pin) {
         // No PIN provided. Meta TEST numbers (Developer Console) are
         // pre-registered by Meta and expose no two-step verification
         // PIN to set, so requiring one made them impossible to connect
