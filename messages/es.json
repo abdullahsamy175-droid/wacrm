@@ -1762,7 +1762,7 @@
       "language": "Idioma",
       "langFixed": "El idioma es fijo una vez que la plantilla existe en Meta.",
       "categoryFixed": "La categoría de una plantilla aprobada no se puede cambiar.",
-      "langHint": "Debe coincidir exactamente con el código en Meta: <code>en_US</code> y <code>en</code> son distintos.",
+      "langHint": "Árabe o inglés. El inglés llega a Meta como <code>en</code>, el código que envía el Portal; <code>en_US</code> sería otra plantilla.",
       "header": "Encabezado",
       "headerNone": "Ninguno",
       "headerText": "Texto",

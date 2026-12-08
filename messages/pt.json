@@ -1762,7 +1762,7 @@
       "language": "Idioma",
       "langFixed": "O idioma é fixo depois que o modelo existe na Meta.",
       "categoryFixed": "A categoria de um modelo aprovado não pode ser alterada.",
-      "langHint": "Deve corresponder exatamente ao código na Meta — <code>en_US</code> e <code>en</code> são diferentes.",
+      "langHint": "Árabe ou inglês. O inglês vai para a Meta como <code>en</code>, o código que o Portal envia; <code>en_US</code> seria outro modelo.",
       "header": "Cabeçalho",
       "headerNone": "Nenhum",
       "headerText": "Texto",

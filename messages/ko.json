@@ -1762,7 +1762,7 @@
       "language": "언어",
       "langFixed": "템플릿이 Meta에 존재하면 언어가 고정됩니다.",
       "categoryFixed": "승인된 템플릿의 카테고리는 변경할 수 없습니다.",
-      "langHint": "Meta의 정확한 코드와 일치해야 합니다 — <code>en_US</code>와 <code>en</code>은 다른 코드입니다.",
+      "langHint": "아랍어 또는 영어. 영어는 Portal이 보내는 코드인 <code>en</code>으로 Meta에 전달됩니다. <code>en_US</code>는 다른 템플릿이 됩니다.",
       "header": "헤더",
       "headerNone": "없음",
       "headerText": "텍스트",
