@@ -32,6 +32,7 @@ import {
   isTemplateWebhookField,
 } from '@/lib/whatsapp/template-webhook'
 import { applyMessageStatus } from '@/lib/whatsapp/message-status-sync'
+import { maskFailureText } from '@/lib/whatsapp/mask-failure'
 
 // The `after()` callback in POST runs within this route's max duration.
 // Inbound processing can fan out to per-media Meta verification calls, so
@@ -423,12 +424,14 @@ async function handleStatusUpdate(
   // Meta's reason for a failed send (#535). Only read on `failed`; a
   // later non-failed status for the same wamid leaves the error
   // columns alone rather than clearing them, so the reason survives.
+  // Its text is masked before it is logged or stored: it can quote a
+  // code or link the message carried (Bnerd, mask-failure.ts).
   const failure =
     status.status === 'failed' && status.errors?.[0]
       ? {
           code: status.errors[0].code,
-          title: status.errors[0].title,
-          details: status.errors[0].error_data?.details ?? null,
+          title: maskFailureText(status.errors[0].title),
+          details: maskFailureText(status.errors[0].error_data?.details ?? null),
         }
       : null
 

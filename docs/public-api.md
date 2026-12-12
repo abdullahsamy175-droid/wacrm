@@ -174,8 +174,11 @@ Response (201):
 ```
 
 **Redacted sends (Bnerd).** Add `"redact": true` to a template message to keep what it carries out of
-the inbox, as for a signup verification code. The message is stored as "Verification code sent",
-with its `template_name`, and the values sent appear in no table, log or error. An AUTHENTICATION
+the inbox, as for a signup verification code or a renew or account-setup link. The values sent appear
+in no table, log or error. The message keeps its `template_name` and is stored as:
+- an AUTHENTICATION template: "Verification code sent";
+- any other template: its own body text with every variable shown as `[redacted]`;
+- a template not synced into wacrm: "Template message sent (its values are hidden)". An AUTHENTICATION
 template's copy-code (`OTP`) button takes the code from `params.buttonParams["0"]`, else the first
 body value. `redact` on any other message type is a 400.
 
