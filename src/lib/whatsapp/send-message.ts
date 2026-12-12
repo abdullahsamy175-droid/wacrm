@@ -53,10 +53,27 @@ import {
 export const MEDIA_KINDS = ['image', 'video', 'document', 'audio'] as const;
 
 /**
- * What a redacted template send stores in place of its body (Bnerd): the
- * Portal sends signup codes this way, so no code sits in the shared inbox.
+ * What a redacted send of an authentication template stores in place of its
+ * body (Bnerd): the Portal sends signup codes this way, so no code sits in
+ * the shared inbox.
  */
 export const REDACTED_TEMPLATE_TEXT = 'Verification code sent';
+
+/** A redacted send of a template wacrm has no local copy of: nothing to show but that it went. */
+export const REDACTED_UNKNOWN_TEMPLATE_TEXT = 'Template message sent (its values are hidden)';
+
+/**
+ * What a redacted template send stores (Bnerd): never a value it sent. An
+ * authentication template (signup codes) stores a fixed text; any other
+ * keeps its own wording with every variable shown as [redacted], so staff
+ * see which notice went out without the link it carried (renew and
+ * account-setup links).
+ */
+export function redactedTemplateText(row: MessageTemplate | null): string {
+  if (row?.category === 'Authentication') return REDACTED_TEMPLATE_TEXT;
+  if (!row?.body_text) return REDACTED_UNKNOWN_TEMPLATE_TEXT;
+  return row.body_text.replace(/\{\{[A-Za-z0-9_]+\}\}/g, '[redacted]');
+}
 export const VALID_MESSAGE_TYPES = [
   'text',
   'template',
@@ -97,9 +114,9 @@ export interface SendMessageParams {
   replyToMessageId?: string | null;
   senderId?: string | null;
   /**
-   * Template messages only. The values sent (a verification code) are stored nowhere:
-   * the message and the conversation preview read `REDACTED_TEMPLATE_TEXT`, and errors
-   * and logs mask them.
+   * Template messages only. The values sent (a verification code, a renew or setup
+   * link) are stored nowhere: the message and the conversation preview read
+   * `redactedTemplateText`, and errors and logs mask them.
    */
   redact?: boolean;
 }
@@ -525,7 +542,7 @@ export async function sendMessageToConversation(
     messageType === 'interactive'
       ? interactivePayload!.body
       : redact
-        ? REDACTED_TEMPLATE_TEXT
+        ? redactedTemplateText(templateRow)
         : messageType === 'template'
         ? templateContentText(
             templateRow,

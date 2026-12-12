@@ -985,6 +985,33 @@ describe('status webhook: failed statuses keep Meta\'s reason (#535)', () => {
     expect(reason).toContain(FAILED_STATUS.errors[0].error_data.details)
   })
 
+  it('masks a code or link Meta quotes back, in what it stores and logs (Bnerd)', async () => {
+    const LINK = 'https://bnerd.example/renew?t=Zx81qWm4TokenValue'
+    const quoting = {
+      ...FAILED_STATUS,
+      errors: [
+        {
+          ...FAILED_STATUS.errors[0],
+          code: 131008,
+          title: 'Required parameter is missing',
+          error_data: { details: `Parameter value 482913 or ${LINK} is not valid for +201012345678` },
+        },
+      ],
+    }
+    h.state.broadcastRecipient = { id: 'rec-1', status: 'sent' }
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    try {
+      await runStatusWebhook(quoting)
+      const stored = JSON.stringify([h.applyMessageStatus.mock.calls, h.state.recipientUpdates, warn.mock.calls])
+      for (const secret of ['482913', LINK, 'Zx81qWm4', '201012345678']) expect(stored).not.toContain(secret)
+      expect(h.applyMessageStatus.mock.calls[0][2]).toMatchObject({
+        failure: { code: 131008, title: 'Required parameter is missing', details: 'Parameter value [redacted] or [redacted] is not valid for +[redacted]' },
+      })
+    } finally {
+      warn.mockRestore()
+    }
+  })
+
   it('a failed status with no errors array still flips status and stores no reason', async () => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     try {

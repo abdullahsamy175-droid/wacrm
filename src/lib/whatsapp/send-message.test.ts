@@ -3,6 +3,7 @@ import type { SupabaseClient } from '@supabase/supabase-js';
 
 import {
   REDACTED_TEMPLATE_TEXT,
+  REDACTED_UNKNOWN_TEMPLATE_TEXT,
   sendMessageToConversation,
   SendMessageError,
   type SendMessageParams,
@@ -616,6 +617,64 @@ describe('sendMessageToConversation — redacted template sends', () => {
     ).catch((e: SendMessageError) => e);
     expect((failure as SendMessageError).message).toContain('A123');
     error.mockRestore();
+  });
+
+  describe('a notice carrying a link', () => {
+    const LINK = 'https://bnerd.example/renew?t=Zx81qWm4TokenValue';
+    const NOTICE_ROW = {
+      ...TEMPLATE_ROW,
+      name: 'trial_ended',
+      category: 'Utility',
+      body_text: 'Hi {{1}}, your trial has ended. Renew here: {{2}}',
+    };
+    const notice = (extra: Partial<SendMessageParams> = {}): SendMessageParams => ({
+      conversationId: 'cv-1',
+      messageType: 'template',
+      templateName: 'trial_ended',
+      templateParams: ['Mariam', LINK],
+      redact: true,
+      ...extra,
+    });
+
+    it('keeps its own wording with every value shown as [redacted]', async () => {
+      const captured: CapturedWrites = {};
+      await sendMessageToConversation(sendPathDb([NOTICE_ROW], captured), 'acct-1', notice());
+      expect(captured.message?.content_text).toBe('Hi [redacted], your trial has ended. Renew here: [redacted]');
+      expect(captured.message?.template_name).toBe('trial_ended');
+      expect(captured.conversation?.last_message_text).toBe('Hi [redacted], your trial has ended. Renew here: [redacted]');
+      expect(JSON.stringify(captured)).not.toContain(LINK);
+      expect(JSON.stringify(captured)).not.toContain('Mariam');
+    });
+
+    it('stores the link nowhere when the caller sends rendered text too', async () => {
+      const captured: CapturedWrites = {};
+      await sendMessageToConversation(
+        sendPathDb([NOTICE_ROW], captured),
+        'acct-1',
+        notice({ contentText: `Hi Mariam, your trial has ended. Renew here: ${LINK}` })
+      );
+      expect(JSON.stringify(captured)).not.toContain(LINK);
+    });
+
+    it('says only that it went when wacrm has no copy of the template', async () => {
+      const captured: CapturedWrites = {};
+      await sendMessageToConversation(sendPathDb([], captured), 'acct-1', notice());
+      expect(captured.message?.content_text).toBe(REDACTED_UNKNOWN_TEMPLATE_TEXT);
+      expect(JSON.stringify(captured)).not.toContain(LINK);
+    });
+
+    it('masks the link in the error and the log when Meta refuses the send', async () => {
+      const error = vi.spyOn(console, 'error').mockImplementation(() => {});
+      sendTemplateMessage.mockImplementationOnce(async () => {
+        throw new Error(`(#131008) Parameter value ${LINK} is not valid`);
+      });
+      const failure = await sendMessageToConversation(sendPathDb([NOTICE_ROW], {}), 'acct-1', notice()).catch(
+        (e: SendMessageError) => e
+      );
+      expect((failure as SendMessageError).message).not.toContain(LINK);
+      expect(JSON.stringify(error.mock.calls)).not.toContain(LINK);
+      error.mockRestore();
+    });
   });
 
   it('refuses redact on anything but a template', async () => {
